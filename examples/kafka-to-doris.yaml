@@ -1,0 +1,57 @@
+appName: kafka-to-doris
+
+env:
+  mode: streaming
+  parallelism: 2
+  checkpointInterval: 60s
+  checkpointStorage: file:///tmp/flink-checkpoints
+  restart:
+    type: fixed-delay
+    attempts: 3
+    delay: 10s
+  config:
+    table.exec.mini-batch.enabled: true
+    table.exec.mini-batch.allow-latency: 5s
+
+tables:
+  kafka_source:
+    schema: |
+      order_id BIGINT,
+      user_id BIGINT,
+      amount DECIMAL(10, 2),
+      create_time TIMESTAMP(3),
+      WATERMARK FOR create_time AS create_time - INTERVAL '5' SECOND
+    options:
+      connector: kafka
+      topic: ods_order
+      properties.bootstrap.servers: 127.0.0.1:9092
+      properties.group.id: muzimin-flink
+      format: json
+      json.fail-on-missing-field: false
+
+  doris_sink:
+    schema: |
+      order_id BIGINT,
+      user_id BIGINT,
+      amount DECIMAL(10, 2)
+    options:
+      connector: doris
+      fenodes: 127.0.0.1:8030
+      username: root
+      password: ${dorisPassword}
+      table.identifier: demo.order_summary
+      # 用 ${dt} 做 label 前缀，避免重复导入
+      sink.label-prefix: ${dt}
+
+# 引用的 sql 文件路径相对提交作业时的当前目录
+steps:
+  - dataFrameName: order_summary
+    file: examples/sql/order_summary.sql
+
+outputs:
+  - dataFrameName: order_summary
+    table: doris_sink
+
+# 自定义变量，可被 yaml 和 sql 文件里的 ${} 引用
+variables:
+  dorisPassword: root

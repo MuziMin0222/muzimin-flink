@@ -1,0 +1,31 @@
+appName: muzimin-flink-test
+
+env:
+  mode: batch
+  parallelism: 1
+
+tables:
+  source_table:
+    schema: >
+      id INT,
+      name STRING
+    options:
+      connector: datagen
+      number-of-rows: 5
+  sink_table:
+    schema: |
+      id INT,
+      name STRING
+    options:
+      connector: print
+
+steps:
+  - dataFrameName: source_view
+    sql: SELECT id, name FROM source_table WHERE id > ${minId}
+
+outputs:
+  - dataFrameName: source_view
+    table: sink_table
+
+variables:
+  minId: 0

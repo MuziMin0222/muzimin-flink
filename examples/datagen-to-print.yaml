@@ -1,0 +1,32 @@
+appName: muzimin-flink-datagen-print
+
+# 不需要任何外部组件，用来验证 jar 包和配置是否正常
+env:
+  mode: streaming
+  parallelism: 1
+  checkpointInterval: 10s
+
+tables:
+  source_table:
+    schema: |
+      id INT,
+      name STRING
+    options:
+      connector: datagen
+      rows-per-second: 1
+  sink_table:
+    schema: |
+      id INT,
+      name STRING
+    options:
+      connector: print
+
+steps:
+  - dataFrameName: source_view
+    sql: |
+      SELECT id, CONCAT(name, '_', '${dt}') AS name
+      FROM source_table
+
+outputs:
+  - dataFrameName: source_view
+    table: sink_table
